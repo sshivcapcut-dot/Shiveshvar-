@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>VR Desk</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font:13px system-ui,sans-serif}
+#setup{padding:20px;max-width:420px;margin:auto}
+#setup input{width:100%;padding:12px;margin:6px 0;font-size:16px}
+#setup button{padding:14px;width:100%;font-size:17px;background:#ffb000;border:0;border-radius:10px}
+#vr{display:none;position:fixed;inset:0}
+.eye{position:absolute;top:0;bottom:0;width:100%;overflow:hidden;touch-action:none}
+.eye+.eye{left:50%;border-left:2px solid #000}
+.eye video,.eye canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.eye canvas{pointer-events:none;z-index:50}
+.win{position:absolute;width:270px;background:#141c28ee;border-radius:12px;overflow:hidden}
+.win h2{margin:0;padding:7px 10px;font-size:13px;background:#2b3b55}
+.win iframe,.yt{display:block;width:270px;height:160px;border:0}
+.win p{margin:8px 10px}
+button[data-a]{background:#34496b;color:#fff;border:0;border-radius:7px;padding:12px 11px;margin:4px;font-size:13px}
+.dock{position:absolute;bottom:12px;left:0;right:0;text-align:center;z-index:40}
+.msg{position:absolute;top:8px;width:100%;text-align:center;text-shadow:0 1px 3px #000;z-index:40}
+
+body{background:#080e1c;color:#e9f3ff}
+#setup{padding:28px 20px}#setup input{background:#18243a;color:white;border:1px solid #40526d;border-radius:12px}
+.eye{width:50%;background:#000}.eye+.eye{left:50%;border-left:1px solid #172335}
+.win{width:min(270px,86%);background:#101e32ed;border:1px solid #5684a8;border-radius:16px;box-shadow:0 5px 22px #0008;transform-origin:center}
+.win h2{background:#203a55;color:#9cecff;cursor:grab;letter-spacing:.06em}
+.win iframe,.yt{width:100%;height:145px;border:0}
+button[data-a]{background:#263f5d;border:1px solid #52728d;border-radius:12px;padding:9px 7px;margin:2px;color:white}
+.dock{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;bottom:8px;padding:3px;background:#101e32df;border-radius:16px;margin:0 5px}
+.dock button[data-a]{font-size:11px;padding:7px 6px}
+.ytcontrols{padding:5px;text-align:center}
+.msg{pointer-events:none;background:#0a1725bb;border-radius:12px;padding:4px}
+canvas{pointer-events:none}
+
+.win{max-height:65vh;overflow:auto}.win h2{position:sticky;top:0;z-index:2}.win input,.win textarea{width:94%;margin:6px;background:#0b1628;color:#dffaff;border:1px solid #52728d;border-radius:8px;padding:8px;font:inherit}.calcgrid{display:grid;grid-template-columns:repeat(4,1fr);padding:4px}.calcgrid button[data-a]{margin:2px;padding:8px 2px}.readout{font:18px ui-monospace,monospace;color:#8df9ff;text-align:right;padding:8px;overflow-wrap:anywhere}.hud{position:absolute;top:35px;left:8px;pointer-events:none;color:#8df9ff;font:11px ui-monospace,monospace;z-index:30;text-shadow:0 1px 4px #000}.dock{max-height:30%;overflow:auto}.win button[data-a]{touch-action:manipulation}
+</style></head><body>
+<div id="setup">
+<h1>VR Desk</h1>
+<input id="link" placeholder="YouTube link (optional)">
+<input id="task" placeholder="Today's tasks, separated by commas">
+<button id="go">Start</button>
+<p>Use HTTPS or localhost for camera access. Turn sideways, then hold the phone steady and show your other hand to the rear camera. Pinch to click; pinch and drag a panel title. Keep the hand visible. Head tracking and camera require permissions.</p>
+</div>
+<div id="vr"></div>
+
+<template id="t">
+<video playsinline muted autoplay></video>
+<div class="msg"></div><div class="hud"></div>
+<div class="win" data-w="yt"><h2>YouTube</h2><div class="yt"><div></div></div>
+<div class="win ytcontrols" data-w="controls"><button data-a="pp">Play / pause</button><button data-a="back">-10s</button><button data-a="fwd">+10s</button><button data-a="sound">Sound</button></div>
+<div class="win" data-w="chart"><h2>Stock chart</h2><iframe src="https://s.tradingview.com/widgetembed/?symbol=BSE%3ASENSEX&interval=D&theme=dark"></iframe></div>
+<div class="win" data-w="day"><h2>Today</h2><p class="clock"></p><p class="list"></p><button data-a="say">Speak a task</button><button data-a="done">Finish top task</button></div>
+<div class="win" data-w="tools"><h2>Tools</h2><p class="timer">Timer off</p><button data-a="timer">+5 min</button><button data-a="stop">Stop</button><p class="sky">Weather not loaded</p><button data-a="sky">Get weather</button></div>
+<div class="win" data-w="calc"><h2>◈ Calculator</h2><div class="readout calcval">0</div><div class="calcgrid"><button data-a="c-clear">AC</button><button data-a="c-del">⌫</button><button data-a="c-div">÷</button><button data-a="c-mul">×</button><button data-a="c-7">7</button><button data-a="c-8">8</button><button data-a="c-9">9</button><button data-a="c-sub">−</button><button data-a="c-4">4</button><button data-a="c-5">5</button><button data-a="c-6">6</button><button data-a="c-add">+</button><button data-a="c-1">1</button><button data-a="c-2">2</button><button data-a="c-3">3</button><button data-a="c-eq">=</button><button data-a="c-0">0</button><button data-a="c-dot">.</button></div></div>
+<div class="win" data-w="chrono"><h2>◷ Chronometer</h2><div class="readout chronoval">00:00.0</div><button data-a="chrono">Start / stop</button><button data-a="chronoReset">Reset</button></div>
+<div class="win" data-w="notes"><h2>▤ Quick notes</h2><p class="noteview"></p><button data-a="note">Edit note</button><button data-a="noteClear">Clear</button></div>
+<div class="dock"><button data-a="t-calc">Calc</button><button data-a="t-chrono">Stopwatch</button><button data-a="t-notes">Notes</button><button data-a="hud">HUD</button><button data-a="t-tools">Tools</button><button data-a="size">Size</button><button data-a="t-yt">YouTube</button><button data-a="t-chart">Chart</button><button data-a="t-day">Today</button><button data-a="center">Recenter</button><button data-a="reset">Reset layout</button><button data-a="help">Gestures</button></div>
+<canvas></canvas>
+</template>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script type="module">
+const $=s=>document.querySelector(s),vr=$('#vr');
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+let tasks=get('tasks',[]),video='jfKfPfyJRdk',eyes=[],players=[],hands;
+const wins={yt:{x:0,y:-20},chart:{x:-300,y:-20},day:{x:300,y:-20},tools:{x:0,y:200,off:true},controls:{x:0,y:115}};
+Object.assign(wins,{calc:{x:0,y:-20,off:true},chrono:{x:0,y:-20,off:true},notes:{x:0,y:-20,off:true}});
+let calc="",fresh=false,chronoStart=0,elapsed=0,note=get("vrNote",""),hud=true;
+const head={x:0,y:0},zero={x:null,y:0},tip={x:0,y:0};
+let pinched=false,grab=null,near=0,far=0,hold=0,hover=null,since=0,fired=false,pose='',poseAt=0,done=false,end=0,size=1,sky='Weather not loaded',points=null,last=-1;
+const say=t=>eyes.forEach(e=>e.querySelector('.msg').textContent=t);
+const saveTasks=()=>{try{localStorage.setItem('tasks',JSON.stringify(tasks))}catch{}};
+
+// The same command goes to both eyes; only the left one plays sound
+function calculate(k){
+ if(k==='clear'){calc='';fresh=false;return}if(k==='del'){calc=calc.slice(0,-1);return}
+ if(k==='eq'){try{const tokens=calc.match(/(?:\d*\.?\d+)|[+*/-]/g)||[];if(tokens.join('')!==calc)throw 0;let i=0;const num=()=>{let sign=1;if(tokens[i]==='-'){sign=-1;i++}const n=Number(tokens[i++]);if(!Number.isFinite(n))throw 0;return sign*n};let sum=0,term=num();while(i<tokens.length){const op=tokens[i++],n=num();if(op==='*')term*=n;else if(op==='/')term/=n;else if(op==='+'||op==='-'){sum+=term;term=op==='+'?n:-n}else throw 0}const result=sum+term;if(!Number.isFinite(result))throw 0;calc=String(result);fresh=true}catch{calc='';say('Invalid calculation')}return}
+ const v={div:'/',mul:'*',sub:'-',add:'+',dot:'.'}[k]||k;if(fresh&&/[0-9.]/.test(v))calc='';fresh=false;if(calc.length<40)calc+=v;
+}
+const actions={
+ hud(){hud=!hud},chrono(){if(chronoStart){elapsed+=Date.now()-chronoStart;chronoStart=0}else chronoStart=Date.now()},chronoReset(){elapsed=0;chronoStart=0},
+ note(){const v=prompt('Quick note',note);if(v!==null){note=v.slice(0,500);try{localStorage.setItem('vrNote',JSON.stringify(note))}catch{}}},noteClear(){note='';try{localStorage.setItem('vrNote','""')}catch{}},
+  help(){say('Pinch: click or drag title • Peace: play/pause • Thumb: sound • Open palm: toggle panels');setTimeout(()=>say(''),6000)},
+  reset(){Object.assign(wins.yt,{x:0,y:-55,off:false});Object.assign(wins.controls,{x:0,y:100,off:false});Object.assign(wins.chart,{x:-260,y:-20,off:false});Object.assign(wins.day,{x:260,y:-20,off:false});Object.assign(wins.tools,{x:0,y:200,off:true});for(const n of ['calc','chrono','notes'])Object.assign(wins[n],{x:0,y:-20,off:true});zero.x=null;size=1},
+  pp(){const play=players[0].getPlayerState()!==1;players.forEach(p=>play?p.playVideo():p.pauseVideo())},
+  back(){const t=players[0].getCurrentTime()-10;players.forEach(p=>p.seekTo(t,true))},
+  fwd(){const t=players[0].getCurrentTime()+10;players.forEach(p=>p.seekTo(t,true))},
+  sound(){const p=players[0];p.isMuted()?p.unMute():p.mute()},
+  done(){tasks.shift();saveTasks()},
+  center(){zero.x=null},
+  timer(){end=Math.max(end,Date.now())+300000},
+  stop(){end=0},
+  size(){size=size>1.2?.8:size+.2},
+  sky(){sky='Loading';navigator.geolocation.getCurrentPosition(async p=>{try{
+    const d=await(await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.coords.latitude}&longitude=${p.coords.longitude}&current=temperature_2m,relative_humidity_2m`)).json();
+    sky=d.current.temperature_2m+'°C, humidity '+d.current.relative_humidity_2m+'%'}catch{sky='Weather failed'}},()=>sky='Location not allowed')},
+  say(){const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R)return say('Voice input not supported');
+    const r=new R();r.onresult=e=>{tasks.push(e.results[0][0].transcript);saveTasks();say('Task added')};r.start();say('Listening')}
+};
+function act(a){if(a.startsWith('c-')){calculate(a.slice(2));return}if(a.startsWith('t-')){const w=wins[a.slice(2)];w.off=!w.off;if(!w.off){w.x=head.x;w.y=head.y-20} if(a==='t-yt'){wins.controls.off=w.off;if(!w.off){wins.controls.x=w.x;wins.controls.y=w.y+125}}}
+  else try{actions[a]()}catch{say('Still loading, try again')}}
+
+// Head tracking: where the back of the phone points
+addEventListener('deviceorientation',e=>{if(e.alpha==null)return;
+  const r=Math.PI/180,a=e.alpha*r,b=e.beta*r,g=e.gamma*r;
+  const fx=-(Math.cos(a)*Math.sin(g)+Math.sin(a)*Math.sin(b)*Math.cos(g));
+  const fy=-(Math.sin(a)*Math.sin(g)-Math.cos(a)*Math.sin(b)*Math.cos(g));
+  const yaw=Math.atan2(fx,fy)/r,pitch=Math.asin(Math.max(-1,Math.min(1,-Math.cos(b)*Math.cos(g))))/r;
+  if(zero.x===null){zero.x=yaw;zero.y=pitch}
+  head.x=(((yaw-zero.x+540)%360)-180)*9;head.y=-(pitch-zero.y)*9});
+
+$('#go').onclick=async()=>{
+  try{await window.DeviceOrientationEvent?.requestPermission?.()}catch{}
+  const m=$('#link').value.match(/(?:v=|youtu\.be\/|shorts\/|live\/)([\w-]{11})/);if(m)video=m[1];
+  tasks.push(...$('#task').value.split(',').map(s=>s.trim()).filter(Boolean));saveTasks();
+  $('#setup').style.display='none';vr.style.display='block';
+  try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
+  for(let i=0;i<2;i++){const e=document.createElement('div');e.className='eye';e.append($('#t').content.cloneNode(true));vr.append(e);eyes.push(e)}
+  if(window.YT?.Player) eyes.forEach((e,i)=>new YT.Player(e.querySelector('.yt div'),{width:270,height:160,videoId:video,playerVars:{playsinline:1,controls:0},
+    events:{onReady:ev=>{players[i]=ev.target;if(i)ev.target.mute()}}}));
+  // Tapping also works, for testing outside the headset
+  vr.onclick=ev=>{const b=ev.target.closest('[data-a]');if(b)act(b.dataset.a)};
+  requestAnimationFrame(loop);
+  try{say('Loading camera and hand tracking');
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:640}});
+    eyes.forEach(e=>{const v=e.querySelector('video');v.srcObject=stream;v.play()});
+    const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+    const {HandLandmarker,FilesetResolver}=await import(base+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(base+'/wasm');
+    const make=delegate=>HandLandmarker.createFromOptions(files,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate},
+      runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.4,minHandPresenceConfidence:.4,minTrackingConfidence:.4});
+    hands=await make('GPU').catch(()=>make('CPU'));
+    say('Pinch to press or drag');setTimeout(()=>say(''),4000);
+  }catch(err){say('Could not start: '+err.message)}
+};
+
+const bones=[[0,1,2,3,4],[0,5,6,7,8],[5,9,10,11,12],[9,13,14,15,16],[13,17,18,19,20],[0,17]];
+function track(){
+  const v=eyes[0].querySelector('video');if(!hands||v.readyState<2||v.currentTime===last)return;last=v.currentTime;
+  const p=hands.detectForVideo(v,performance.now()).landmarks[0];
+  if(!p){points=null;pinched=false;grab=null;hover=null;pose='';near=0;far=0;return}
+  const W=eyes[0].clientWidth,H=eyes[0].clientHeight,s=Math.max(W/v.videoWidth,H/v.videoHeight),w=v.videoWidth*s,h=v.videoHeight*s;
+  points=p.map(q=>({x:q.x*w-(w-W)/2,y:q.y*h-(h-H)/2}));
+  const d=(a,b)=>Math.hypot(points[a].x-points[b].x,points[a].y-points[b].y),palm=d(0,9),gap=d(4,8)/palm,now_=performance.now();
+  // Cursor sits between thumb and finger so it barely jumps on a pinch; 1.4x reach gets to the edges
+  const reach=(v,m)=>Math.max(2,Math.min(m-2,m/2+(v-m/2)*1.12));
+  const x=reach((points[4].x+points[8].x)/2,W),y=reach((points[4].y+points[8].y)/2,H);
+  // Smooth heavily when still, lightly when moving fast
+  const k=Math.max(.22,Math.min(.78,Math.hypot(x-tip.x,y-tip.y)/85));
+  if(!pinched||grab||now_-hold>250){tip.x+=(x-tip.x)*k;tip.y+=(y-tip.y)*k}
+  // A pinch needs 2 frames to start and 3 to end, so flicker is ignored
+  near=gap<.33?near+1:0;far=gap>.5?far+1:0;
+  const el=document.elementFromPoint(tip.x,tip.y),btn=el?.closest('[data-a]');
+  if(!pinched&&near>=2){pinched=true;hold=now_;fired=true;
+    const t=el?.closest('h2');
+    if(btn)act(btn.dataset.a);
+    else if(t){const n=t.parentElement.dataset.w;grab={n,dx:tip.x+head.x-wins[n].x,dy:tip.y+head.y-wins[n].y}}}
+  if(pinched&&far>=3){pinched=false;grab=null}
+  if(grab){wins[grab.n].x=tip.x+head.x-grab.dx;wins[grab.n].y=tip.y+head.y-grab.dy}
+
+  // Gestures: which fingers are straight
+  const up=[8,12,16,20].map(i=>d(i,0)>d(i-2,0)*1.15),n=up.filter(Boolean).length;
+  let g='';
+  if(!pinched){
+    if(n===4&&d(4,5)>palm*.6)g='palm';
+    else if(n===3&&!up[3])g='three';
+    else if(n===2&&up[0]&&up[1])g='peace';
+    else if(n===0&&points[4].y<points[5].y-palm*.6)g='thumb'}
+  if(g!==pose){pose=g;poseAt=now_;done=false}
+  if(g&&!done&&now_-poseAt>(g==='palm'?1500:800)){done=true;
+    if(g==='peace')act('pp');if(g==='thumb')act('sound');if(g==='three')act('center');
+    if(g==='palm'){const hide=Object.values(wins).some(w=>!w.off);Object.values(wins).forEach(w=>w.off=hide)}
+    say({peace:'Play / pause',thumb:'Sound',three:'Recentred',palm:'Windows toggled'}[g]);setTimeout(()=>say(''),1500)}
+
+  // Holding the dot still on a button also presses it
+  if(btn!==hover){hover=btn;since=now_;fired=false}
+  if(btn&&!g&&!pinched&&!fired&&now_-since>1300){fired=true;act(btn.dataset.a)}
+}
+
+function loop(){
+  requestAnimationFrame(loop);track();
+  const time=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  const list=tasks.slice(0,5).map(t=>'• '+t).join('\n')||'No tasks yet';
+  for(const e of eyes){
+    const W=e.clientWidth,H=e.clientHeight;
+    for(const el of e.querySelectorAll('.win')){const w=wins[el.dataset.w];
+      el.style.display=w.off?'none':'';el.style.transform=`scale(${size})`;
+      el.style.left=(W/2-el.offsetWidth/2+w.x-head.x)+'px';el.style.top=(H/2-110+w.y-head.y)+'px'}
+    e.querySelector('.clock').textContent=time;
+    e.querySelector('.hud').textContent=hud?'◈ DESK / LIVE  ·  '+time+(points?'  ·  HAND ON':'  ·  HAND OFF'):'';
+    e.querySelector('.calcval').textContent=calc||'0';e.querySelector('.noteview').textContent=note||'No notes yet';
+    const ms=elapsed+(chronoStart?Date.now()-chronoStart:0);e.querySelector('.chronoval').textContent=String(Math.floor(ms/60000)).padStart(2,'0')+':'+String(Math.floor(ms/1000)%60).padStart(2,'0')+'.'+Math.floor(ms/100)%10;
+    const l=e.querySelector('.list');l.style.whiteSpace='pre-line';l.textContent=list;
+    const left=Math.max(0,Math.ceil((end-Date.now())/1000));
+    e.querySelector('.timer').textContent=end?(left?Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'Time is up!'):'Timer off';
+    e.querySelector('.sky').textContent=sky;
+    const c=e.querySelector('canvas'),g=c.getContext('2d');if(c.width!==W||c.height!==H){c.width=W;c.height=H;}const ctx=c.getContext("2d");ctx.clearRect(0,0,W,H);
+    if(!points)continue;
+    g.strokeStyle='#7ff';g.lineWidth=2;
+    for(const chain of bones){g.beginPath();chain.forEach(i=>g.lineTo(points[i].x,points[i].y));g.stroke()}
+    g.fillStyle=pinched?'#ffb000':'#fff';g.beginPath();g.arc(tip.x,tip.y,9,0,7);g.fill();
+    if(hover&&!fired&&!pinched){g.strokeStyle='#ffb000';g.lineWidth=4;g.beginPath();g.arc(tip.x,tip.y,16,0,Math.min(1,(performance.now()-since)/1300)*6.28);g.stroke()}
+  }
+}
+</script></body></html>
